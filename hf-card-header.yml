@@ -2,13 +2,15 @@
 license: apache-2.0
 base_model: shinmegamiboson/Qwen4-35B-A3B-LookAtMyQuant-5.3-17.5GB
 base_model_relation: adapter
+pipeline_tag: text-generation
 language:
-- en
+  - en
 tags:
-- qwen4
-- lookatmyquant
-- abliterated
-- uncensored
-- mlx
-- cuda
+  - uncensored
+  - abliterated
+  - qwen4
+  - moe
+  - lookatmyquant
+  - mlx
+  - cuda
 ---

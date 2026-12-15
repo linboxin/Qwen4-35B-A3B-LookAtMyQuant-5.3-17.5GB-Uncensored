@@ -1,7 +1,7 @@
 #!/bin/zsh
 # Publish this repository's files as a Hugging Face model repo, with a model-card header on the README.
-#   ./publish_hf.sh USER/uncensored            private (the default)
-#   ./publish_hf.sh USER/uncensored --public   public
+#   ./publish_hf.sh USER/Qwen4-35B-A3B-LookAtMyQuant-5.3-17.5GB-Uncensored            private (the default)
+#   ./publish_hf.sh USER/Qwen4-35B-A3B-LookAtMyQuant-5.3-17.5GB-Uncensored --public   public
 # Needs a Hugging Face login on this machine first:  venv/bin/hf auth login
 # Uploads the files of the last git commit, so commit before publishing.
 set -e
