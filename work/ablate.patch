@@ -1,0 +1,139 @@
+diff --git a/runtime_cuda/qwen4/model.py b/runtime_cuda/qwen4/model.py
+index 50f9134..6ac4c48 100644
+--- a/runtime_cuda/qwen4/model.py
++++ b/runtime_cuda/qwen4/model.py
+@@ -15,6 +15,7 @@ from __future__ import annotations
+ 
+ import json
+ import math
++import os
+ import sys
+ import time
+ import weakref
+@@ -1472,6 +1473,34 @@ class Qwen4Cache:
+         self.rope_delta = delta
+ 
+ 
++_ABLATION_FILE: tuple[str, dict[str, torch.Tensor]] | None = None
++
++
++def _ablation_factors(layer_idx: int, which: str, device: torch.device):
++    """Optional rank-r edit of one sublayer's output, y - (y @ v) @ u.T, read from the safetensors file named by
++    LAMQ_ABLATE (keys ablate.{layer}.{attn|mlp}.u and .v, each [hidden, r]). LAMQ_ABLATE_SCALE scales its strength."""
++    global _ABLATION_FILE
++    path = os.environ.get("LAMQ_ABLATE")
++    if not path:
++        return None
++    if _ABLATION_FILE is None or _ABLATION_FILE[0] != path:
++        _ABLATION_FILE = (path, st_load_pt(path))
++    u = _ABLATION_FILE[1].get(f"ablate.{layer_idx}.{which}.u")
++    v = _ABLATION_FILE[1].get(f"ablate.{layer_idx}.{which}.v")
++    if u is None or v is None:
++        return None
++    scale = float(os.environ.get("LAMQ_ABLATE_SCALE", "1"))
++    return ((scale * u.float()).to(device=device).contiguous(), v.float().to(device=device).contiguous())
++
++
++def _ablate(y: torch.Tensor, factors) -> torch.Tensor:
++    if factors is None:
++        return y
++    u, v = factors
++    yf = y.float()
++    return (yf - (yf @ v) @ u.T).to(y.dtype)
++
++
+ class Qwen4DecoderLayer:
+     def __init__(
+         self,
+@@ -1492,6 +1521,8 @@ class Qwen4DecoderLayer:
+         self.device = device
+         self.layer_type = cfg.layer_types[layer_idx]
+         self.native_mtp = native_mtp
++        self._ablate_attn = None if native_mtp else _ablation_factors(layer_idx, "attn", device)
++        self._ablate_mlp = None if native_mtp else _ablation_factors(layer_idx, "mlp", device)
+         pref = "mtp.layers.0" if native_mtp else f"model.language_model.layers.{layer_idx}"
+ 
+         def _mk_lin(sub: str) -> PackedQwen4Linear:
+@@ -1953,10 +1984,10 @@ class Qwen4DecoderLayer:
+                 record_hist=record_hist,
+             )
+         combine = self._combine_native if self.native_mtp or torch.is_grad_enabled() else fused_hc_combine
+-        hidden_states = combine(hyper_in, a_out, inj)
++        hidden_states = combine(hyper_in, _ablate(a_out, self._ablate_attn), inj)
+ 
+         h_in, hyper_in, inj = self.mlp_hc(hidden_states)
+-        m_out = self.mlp(h_in)
++        m_out = _ablate(self.mlp(h_in), self._ablate_mlp)
+         return combine(hyper_in, m_out, inj)
+ 
+     @staticmethod
+diff --git a/runtime_mlx/qwen4/model.py b/runtime_mlx/qwen4/model.py
+index befacb7..03cf8f6 100644
+--- a/runtime_mlx/qwen4/model.py
++++ b/runtime_mlx/qwen4/model.py
+@@ -13,6 +13,7 @@ from __future__ import annotations
+ 
+ import json
+ import math
++import os
+ import time
+ import weakref
+ from functools import lru_cache, partial
+@@ -1998,6 +1999,36 @@ def _qsa_attention(q, iq, groups, k_parts, v_parts, *, start: int, gs: int, budg
+     return outputs[0] if len(outputs) == 1 else mx.concatenate(outputs, axis=2)
+ 
+ 
++_ABLATION_FILE: tuple[str, dict[str, mx.array]] | None = None
++
++
++def _ablation_factors(layer_idx: int, which: str):
++    """Optional rank-r edit of one sublayer's output, y - (y @ v) @ u.T, read from the safetensors file named by
++    LAMQ_ABLATE (keys ablate.{layer}.{attn|mlp}.u and .v, each [hidden, r]). LAMQ_ABLATE_SCALE scales its strength."""
++    global _ABLATION_FILE
++    path = os.environ.get("LAMQ_ABLATE")
++    if not path:
++        return None
++    if _ABLATION_FILE is None or _ABLATION_FILE[0] != path:
++        _ABLATION_FILE = (path, mx.load(path))
++    u = _ABLATION_FILE[1].get(f"ablate.{layer_idx}.{which}.u")
++    v = _ABLATION_FILE[1].get(f"ablate.{layer_idx}.{which}.v")
++    if u is None or v is None:
++        return None
++    scale = float(os.environ.get("LAMQ_ABLATE_SCALE", "1"))
++    u, v = scale * u.astype(mx.float32), v.astype(mx.float32)
++    mx.eval(u, v)
++    return u, v
++
++
++def _ablate(y: mx.array, factors) -> mx.array:
++    if factors is None:
++        return y
++    u, v = factors
++    yf = y.astype(mx.float32)
++    return (yf - (yf @ v) @ u.T).astype(y.dtype)
++
++
+ class Qwen4DecoderLayerMLX:
+     _training_mode = False
+     _gate_loras = None
+@@ -2019,6 +2050,8 @@ class Qwen4DecoderLayerMLX:
+         self.layer_idx = layer_idx
+         self.cfg = cfg
+         self.layer_type = cfg.layer_types[layer_idx]
++        self._ablate_attn = None if prefix else _ablation_factors(layer_idx, "attn")
++        self._ablate_mlp = None if prefix else _ablation_factors(layer_idx, "mlp")
+         pref = prefix or f"model.language_model.layers.{layer_idx}"
+ 
+         def _mk(sub: str) -> PackedQwen4LinearMLX:
+@@ -2465,9 +2498,9 @@ class Qwen4DecoderLayerMLX:
+         return self.o_proj(attn_out)
+ 
+     def _finish_layer(self, hyper_in, a_out, inj):
+-        hidden_states = _hc_combine_c(hyper_in, a_out, inj)
++        hidden_states = _hc_combine_c(hyper_in, _ablate(a_out, self._ablate_attn), inj)
+         h_in, hyper_in, inj = self.mlp_hc(hidden_states)
+-        return _hc_combine_c(hyper_in, self.mlp(h_in), inj)
++        return _hc_combine_c(hyper_in, _ablate(self.mlp(h_in), self._ablate_mlp), inj)
+ 
+     def _gdn_step(self, hidden, conv, state):
+         # This local cache exists only while tracing. State is passed explicitly

@@ -1,0 +1,14 @@
+# Large or third-party things that are fetched, not stored here (see README, "Rebuild from a fresh clone")
+model-5.3GB-split/
+lookatmyquant/
+venv/
+adapter/
+data/
+
+# Raw logs and model outputs from the test runs; the numbers are in README.md
+work/*.log
+work/check_*.json
+work/prompts_check.json
+
+__pycache__/
+.DS_Store
