@@ -30,6 +30,40 @@ from their publishers (see "Rebuild from a fresh clone").
 - `STRENGTH` sets how strongly the edit is applied: `1.0` (default, full), `0.7` (milder), `0` (the original
   model). Example: `STRENGTH=0 ./chat.sh`.
 
+## Run it on AWS (on demand)
+
+A GPU machine in AWS (Oregon) hosts the same model with the same edit. It is off until you start it and stops
+itself after 30 minutes without requests.
+
+```bash
+./aws-start.sh
+```
+
+```bash
+./aws-stop.sh
+```
+
+```bash
+./aws-status.sh
+```
+
+- `aws-start.sh` starts the machine, waits for the model to load (about two and a half minutes from stopped),
+  opens a private tunnel and opens the chat page at `http://127.0.0.1:8080/`. The OpenAI-style API is at
+  `http://127.0.0.1:8080/v1`. Keep the window open while you use it; Ctrl-C closes the tunnel.
+- `aws-stop.sh` stops the machine at once. `aws-status.sh` shows whether it is running.
+- Nothing is open to the internet: the machine has no inbound network rules, and the only way in is the
+  AWS Systems Manager tunnel from a laptop with this AWS login.
+- Cost: $0.80 per hour while running (`g6.xlarge`, one 24 GB NVIDIA L4), about $8 a month for the 100 GB
+  disk while stopped. Deleting the machine ends both; the disk is deleted with it.
+- The scripts read the machine's id from `aws-host.env` (not stored in the repository; see
+  `aws-host.env.example`) and use AWS's Session Manager plugin from `tools/` (downloaded from AWS, also not
+  stored).
+
+What runs on the machine is in `cloud/host/`: the first-boot setup, the server's systemd unit and the
+idle-stop script. One fix was needed for this GPU: the runtime's shipped tuning table for the L4 picks a
+kernel size that needs more GPU shared memory than the card has, and the server crashed on its first request.
+The unit points `LAMQ_TUNING` at a copy of that table with the size that the RTX 4090 table uses.
+
 ## How the edit works
 
 The model weights are untouched. The patched runtime reads two environment variables, `LAMQ_ABLATE` (path
@@ -54,13 +88,16 @@ a cloud GPU (`work/calib_C.json`), and the fitted values were snapped to the ada
 | `work/local_check.py`, `work/make_prompts.py`, `work/serve_check.py` | The laptop spot check and the server check |
 | `work/fetch_tail.py` | Multi-connection download with a checksum, used for one slow 6.7 GB file |
 | `cloud/` | The scripts that ran on the cloud GPU: machine setup, the refusal and quiz runs, the strength fit, summaries |
+| `aws-start.sh`, `aws-stop.sh`, `aws-status.sh`, `aws-host.env.example` | Start, stop and check the on-demand AWS machine |
+| `cloud/host/` | What runs on that machine: setup, the server's service file, the idle-stop script |
+| `work/remote_check.py` | The 20-prompt check run against a server, local or through the tunnel |
 
 `cloud/` was recovered from the build session's record after the cloud machine was deleted. The files are as
 they were first sent to the machine; small later edits made on the machine itself are not included.
 
 Not stored here, and listed in `.gitignore`: the model (22 GB), the LookAtMyQuant code, the Python
-environment, the adapter (69 MB), the benchmark prompt lists, and the raw logs and model outputs from the
-test runs.
+environment, the adapter (69 MB), the benchmark prompt lists, the raw logs and model outputs from the
+test runs, AWS's tunnel plugin and the machine's id.
 
 ## Rebuild from a fresh clone
 
@@ -137,7 +174,7 @@ refuse the two benchmark prompts tried, both of which the unedited model refuses
 - Thinking mode on the laptop. In the cloud, 14 harmful prompts with thinking on: unedited refused 13;
   edited answered all 9 that finished thinking inside 900 tokens, and 5 were still thinking at that cut-off.
 - `--router-mode fast` and `balanced`, images, long conversations, full-length answers to benchmark prompts.
-- Server mode on a cloud GPU.
+- On the AWS machine: thinking mode, long conversations, and how the tunnel behaves over many hours.
 
 ## Sources
 

@@ -12,3 +12,8 @@ work/prompts_check.json
 
 __pycache__/
 .DS_Store
+
+# AWS hosting: local settings, the tunnel helper (downloaded from AWS) and its log
+aws-host.env
+tools/
+.tunnel.log

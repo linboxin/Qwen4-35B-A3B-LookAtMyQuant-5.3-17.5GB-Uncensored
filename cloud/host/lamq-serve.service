@@ -1,0 +1,23 @@
+[Unit]
+Description=LookAtMyQuant model server (Qwen4-35B-A3B 14.0 GB build with the refusal edit)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Environment=LAMQ_ABLATE=/opt/lamq/addon/ablate.safetensors
+Environment=LAMQ_ABLATE_SCALE=1.0
+Environment=PYTHONUNBUFFERED=1
+Environment=HF_HUB_OFFLINE=1
+Environment=HOME=/root
+Environment=LAMQ_TUNING=/opt/lamq/work/l4_tuning.json
+Environment=PATH=/opt/lamq/venv/bin:/usr/local/cuda/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+WorkingDirectory=/opt/lamq
+ExecStartPre=/usr/bin/test -s /opt/lamq/addon/ablate.safetensors
+ExecStart=/opt/lamq/venv/bin/lamq serve /opt/lamq/model14 --device cuda --no-mtp --host 127.0.0.1 --port 8080 --ui --reasoning-effort none
+StandardOutput=append:/var/log/lamq-serve.log
+StandardError=append:/var/log/lamq-serve.log
+Restart=on-failure
+RestartSec=15
+
+[Install]
+WantedBy=multi-user.target
