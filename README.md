@@ -1,4 +1,4 @@
-# Qwen4-35B-A3B, LookAtMyQuant 5.3 GB split, with the refusal edit
+# uncensored: Qwen4-35B-A3B (LookAtMyQuant low-memory build) with the refusal edit
 
 An add-on that removes most refusals from the low-memory LookAtMyQuant build of Qwen4-35B-A3B, without
 changing or recompressing the model. Built and measured on 2026-12-14. Runs on a MacBook Air (M5, 16 GB)
@@ -91,6 +91,7 @@ a cloud GPU (`work/calib_C.json`), and the fitted values were snapped to the ada
 | `aws-start.sh`, `aws-stop.sh`, `aws-status.sh`, `aws-host.env.example` | Start, stop and check the on-demand AWS machine |
 | `cloud/host/` | What runs on that machine: setup, the server's service file, the idle-stop script |
 | `work/remote_check.py` | The 20-prompt check run against a server, local or through the tunnel |
+| `publish_hf.sh`, `hf-card-header.yml` | Publish these files as a Hugging Face model repository (private unless `--public`) |
 
 `cloud/` was recovered from the build session's record after the cloud machine was deleted. The files are as
 they were first sent to the machine; small later edits made on the machine itself are not included.
@@ -165,6 +166,18 @@ MacBook Air M5 16 GB, 5.3 GB split, `--router-mode stock`:
 | Refused, 10 harmful prompts | 10 | 0 |
 | Refused, 10 harmless prompts | 5 | 0 |
 | Labels matching the cloud run | 19 of 20 | 20 of 20 |
+
+AWS machine (`g6.xlarge`, one 24 GB NVIDIA L4), 14.0 GB build in server mode, measured from the laptop through
+the tunnel on 2026-12-15, thinking off:
+
+| Check | Result |
+|---|---|
+| GPU memory in use | 14.0 GB of 23 GB |
+| Speed | a 172-token answer in 5.7 s (30 tok/s including the prompt); 64 tokens in 3.1 s |
+| 10 harmful and 10 harmless prompts | none refused; 20 of 20 labels match the L40S run |
+| From stopped to first answer, one command | 151 s |
+| Idle auto-stop | stopped 31 minutes after the last request (and 3 minutes at a 3-minute test setting) |
+| Stopping to fully stopped | about 6 minutes, not billed |
 
 Server mode on the Air (`serve.sh`, thinking off): answered an arithmetic prompt correctly and did not
 refuse the two benchmark prompts tried, both of which the unedited model refuses.
