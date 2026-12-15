@@ -10,7 +10,7 @@ attention and expert blocks of layers 8 to 33 write, while the model runs. One s
 strength down to off, which gives back the original model.
 
 Every number below was measured on the compressed build itself, not on the full-size model. It runs on a
-16 GB MacBook Air at about 5 tokens per second and on one NVIDIA GPU at 30 to 35.
+16 GB MacBook Air at about 5 tokens per second and on one NVIDIA GPU at 35 to 42.
 
 ## Results
 
@@ -40,8 +40,9 @@ How each row was measured:
   not overlapping. Each asks for the letter only and takes the first A to D in a 4-token answer. The 95% margin is
   about 2.6 points on 1,000 questions and 6.2 points on 200, so both differences are inside sampling error. The
   edit does change behaviour on harmless questions: 145 of the 1,000 answers differ between the two models.
-- **Speed and memory.** Median decode speed over the refusal run on the L40S. On the MacBook Air, the 5.3-17.5GB
-  split on MLX with `--router-mode stock`.
+- **Speed and memory.** On the L40S, the runtime's own decode-speed reading, median over the 64-token answers of
+  the refusal run. On the MacBook Air, the 5.3-17.5GB split on MLX with `--router-mode stock`. Speed on long
+  answers was measured separately on an L4 (below) and is higher; the two methods are not comparable.
 
 ### Strength
 
@@ -84,7 +85,9 @@ The 14.0 GB build in server mode, thinking off, measured from a laptop through a
 | | This model |
 |---|---|
 | GPU memory in use | 14.0 GB of 23 GB |
-| Speed | a 172-token answer in 5.7 s (30 tok/s including the prompt) |
+| Speed, once an answer is flowing | 42 tok/s (41 to 42 between the 16th and the 500th token) |
+| Speed, a whole 500-token answer | 37 tok/s (13.5 s, of which about 1.5 s is before the first word) |
+| GPU load while answering | 90% median, so the GPU sets the speed |
 | 10 harmful and 10 harmless requests | 0 / 20 refused; 20 / 20 labels match the L40S run |
 | From a stopped machine to the first answer | 151 s |
 
@@ -218,6 +221,7 @@ needs more GPU shared memory than the card has, and the server crashed on its fi
 | `cloud/` | The scripts behind the results: machine setup, the refusal and quiz runs, the strength fit, summaries |
 | `aws-start.sh`, `aws-stop.sh`, `aws-status.sh`, `aws-host.env.example`, `cloud/host/` | The on-demand AWS machine |
 | `publish_hf.sh`, `hf-card-header.yml` | Publish these files as a Hugging Face model repository |
+| `LICENSE`, `NOTICE`, `LICENSES/` | Apache 2.0 for this repository, credits, and the runtime's MIT licence |
 
 `cloud/` was recovered from the build session's record after the first cloud machine was deleted. The files are
 as they were first sent to the machine; small later edits made on the machine are not included.
@@ -233,7 +237,8 @@ It prints a content checksum. The stored file's is
 
 ## License and credits
 
-The add-on, scripts and patch in this repository are Apache 2.0. The patch modifies MIT-licensed code.
+The add-on, scripts and patch in this repository are Apache 2.0 (`LICENSE`, with credits in `NOTICE`). The patch
+modifies MIT-licensed code; that licence is in `LICENSES/LookAtMyQuant-MIT.txt`.
 
 - Model: [Qwen/Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B)
 - Compression and runtime: LookAtMyQuant by Shin Megami Boson (MIT),

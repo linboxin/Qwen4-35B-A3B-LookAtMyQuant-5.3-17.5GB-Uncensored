@@ -1,0 +1,22 @@
+Qwen4-35B-A3B-LookAtMyQuant-5.3-17.5GB-Uncensored
+Copyright 2026 linboxin
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This project builds on the work of others:
+
+- Refusal directions. addon/ablate.safetensors is derived from the rank-2 adapter
+  "Qwen4-35B-A3B-abliterated-P3-LoRA-r2-F16.gguf" published by SC117 at
+  https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF under the Apache License, Version 2.0.
+  Changes: the adapter's directions were kept, its strengths were re-fitted against the compressed weights,
+  and the result is stored as an output-side edit instead of a weight update.
+
+- Runtime. work/ablate.patch modifies two files of LookAtMyQuant v0.8.4 by Shin Megami Boson,
+  https://github.com/ShinMegamiBoson/lookatmyquant, and quotes lines of it as context. LookAtMyQuant is
+  under the MIT License; its text is in LICENSES/LookAtMyQuant-MIT.txt.
+
+- Model. No model weights are included. The add-on is used with the LookAtMyQuant builds of
+  Qwen/Qwen4-35B-A3B published by shinmegamiboson on Hugging Face.
+
+- Benchmarks. The results were measured with JailbreakBench (JBB-Behaviors) and MMLU. Neither data set is
+  included.
